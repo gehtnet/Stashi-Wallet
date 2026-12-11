@@ -42,7 +42,6 @@ import 'kdf_orderbook_parser.dart';
 import 'kdf_reloaded_arrr_scan.dart';
 import 'kdf_seed_nodes.dart';
 import 'kdf_swap_payloads.dart';
-import 'kdf_swap_servers.dart';
 import 'kdf_trade_numbers.dart';
 import 'swap_execution_status.dart';
 import 'swap_keychain_access.dart';
@@ -332,10 +331,12 @@ bool _hasInsufficientBalance(Object? value, String? normalizedCoin) {
 
 class KdfSwapEngine {
   static const _rpcPort = 7783;
+
   KdfSwapEngine({
     FlutterSecureStorage? storage,
     SwapKeychainAccess? keychainAccess,
     this._networkPolicyReader,
+    this._swapApisAllowedReader,
     this._startupForTesting,
     this._rpcForTesting,
     this._assetActivationForTesting,
@@ -353,10 +354,12 @@ class KdfSwapEngine {
   final FlutterSecureStorage _storage;
   final SwapKeychainAccess _keychainAccess;
   final KdfSwapNetworkPolicyReader? _networkPolicyReader;
+  final bool Function()? _swapApisAllowedReader;
   final KdfSwapStartupForTesting? _startupForTesting;
   final KdfSwapRpcForTesting? _rpcForTesting;
   final KdfSwapAssetActivationForTesting? _assetActivationForTesting;
   final KdfSwapStopForTesting? _stopForTesting;
+
   final _assetActivations = <String, Future<void>>{};
   final _arrrActivationProgress = ValueNotifier<KdfArrrActivationProgress?>(
     null,
@@ -368,7 +371,6 @@ class KdfSwapEngine {
   String? _walletId;
   String? _rpcPassword;
   KdfReloadedArrrScan? _arrrScan;
-  KdfSwapServers? _swapServers;
   KdfSwapNetworkPolicy? _networkPolicy;
   Future<void>? _startup;
   String? _startupWalletId;
@@ -392,7 +394,16 @@ class KdfSwapEngine {
   bool isRunningForWallet(String walletId) =>
       _sdk != null && _walletId == walletId;
 
-  Future<void> ensureStarted(String walletId) async {
+  Future<void> ensureStarted(String walletId) =>
+      _ensureSession(walletId, requireSwapApis: true);
+
+  Future<void> ensureWalletSession(String walletId) =>
+      _ensureSession(walletId, requireSwapApis: false);
+
+  Future<void> _ensureSession(
+    String walletId, {
+    required bool requireSwapApis,
+  }) async {
     if (_closing) {
       throw const KdfSwapEngineException('The swap engine is shutting down.');
     }
@@ -408,6 +419,13 @@ class KdfSwapEngine {
         'Another wallet has an active swap operation. Wait for it to pause before switching the swap engine.',
       );
     }
+    if (requireSwapApis && !(_swapApisAllowedReader?.call() ?? true)) {
+      throw KdfSwapEngineException(
+        'Komodo swap outbound API calls are disabled in Settings. Enable Komodo Swaps under Outbound API Calls to use swaps.'
+            .tr,
+      );
+    }
+
     final policy = _currentNetworkPolicy()..assertSupported();
     if (_sdk != null &&
         _walletId == walletId &&
@@ -460,7 +478,10 @@ class KdfSwapEngine {
   /// Keep the embedded engine alive for an open order or funded HTLC between
   /// polling calls. The owner releases this only after its durable operations
   /// have settled. App lock/privacy shutdown can still explicitly stop KDF.
-  Future<void Function()> retainWallet(String walletId) async {
+  Future<void Function()> retainWallet(
+    String walletId, {
+    bool requireSwapApis = true,
+  }) async {
     if (_leasedWalletId != null && _leasedWalletId != walletId) {
       throw const KdfSwapEngineException(
         'The swap engine is busy with another wallet.',
@@ -477,11 +498,63 @@ class KdfSwapEngine {
     }
 
     try {
-      await ensureStarted(walletId);
+      await _ensureSession(walletId, requireSwapApis: requireSwapApis);
       return release;
     } catch (_) {
       release();
       rethrow;
+    }
+  }
+
+  Future<List<({kdf_types.Asset asset, bool enabled})>> getConfiguredCoins(
+    String walletId,
+  ) async {
+    final release = await retainWallet(walletId, requireSwapApis: false);
+    try {
+      _currentNetworkPolicy().assertSupported();
+      final sdk = _requireSdk();
+      final enabledTickers =
+          (await sdk.client.rpc.generalActivation.getEnabledCoins()).result
+              .map((coin) => coin.ticker)
+              .toSet();
+      _currentNetworkPolicy().assertSupported();
+
+      return sdk.assets.available.values
+          .map(
+            (asset) =>
+                (asset: asset, enabled: enabledTickers.contains(asset.id.id)),
+          )
+          .toList(growable: false);
+    } finally {
+      release();
+    }
+  }
+
+  Stream<kdf_types.ActivationProgress> activateConfiguredCoin(
+    String walletId,
+    String ticker,
+  ) async* {
+    final release = await retainWallet(walletId, requireSwapApis: false);
+    try {
+      _currentNetworkPolicy().assertSupported();
+      final sdk = _requireSdk();
+      final generation = _lifecycleGeneration;
+      final matches = sdk.assets.findAssetsByConfigId(ticker);
+      if (matches.length != 1) {
+        throw KdfSwapEngineException(
+          matches.isEmpty
+              ? 'No configured coin found for $ticker.'
+              : 'More than one configured asset matches $ticker.',
+        );
+      }
+
+      await for (final progress in sdk.assets.activateAsset(matches.single)) {
+        _assertActivationEpoch(sdk, generation);
+        yield progress;
+      }
+      _assertActivationEpoch(sdk, generation);
+    } finally {
+      release();
     }
   }
 
@@ -626,9 +699,7 @@ class KdfSwapEngine {
           _assetActivationForTesting?.call(ticker) ??
           (ticker == supportedBase
               ? _activateArrr(sdk!, generation)
-              : sdk!.assets.activateAsset(
-                  _swapServers!.forActivation(_findAsset(sdk, ticker)),
-                ));
+              : sdk!.assets.activateAsset(_findAsset(sdk, ticker)));
       final updates = StreamIterator(
         progress.map((step) {
           _assertActivationEpoch(sdk, generation);
@@ -1949,7 +2020,6 @@ class KdfSwapEngine {
     _arrrActivationProgress.value = null;
     _rpcPassword = null;
     _arrrScan = null;
-    _swapServers = null;
     _networkPolicy = null;
     final activations = _assetActivations.values.toList();
     _assetActivations.clear();
@@ -2169,9 +2239,6 @@ class KdfSwapEngine {
     // The server-list refresh uses a separate direct HTTP client. Keep that
     // request out of Tor wallet sessions and use the local list for KDF.
     observe(_KdfStartupPhase.loadingServers);
-    final swapServers = walletTransport is TunnelMode_Tor
-        ? await loadKdfSwapServers(download: null)
-        : await loadKdfSwapServers();
     if (generation != _lifecycleGeneration) return;
     // KDF is registered with the same seed as the active Stashi Wallet. If a
     // swap gets interrupted, the KDF balances remain recoverable in Komodo
@@ -2213,7 +2280,6 @@ class KdfSwapEngine {
           policy: policy,
           desktopProcess: desktopProcess,
           observe: observe,
-          swapServers: swapServers,
           seed: seed,
           originalSeed: originalSeed,
           walletPassword: password,
@@ -2276,7 +2342,6 @@ class KdfSwapEngine {
     required KdfSwapNetworkPolicy policy,
     required _DesktopKdfProcessStatus? desktopProcess,
     required void Function(_KdfStartupPhase) observe,
-    required KdfSwapServers swapServers,
     required String seed,
     required String originalSeed,
     required String walletPassword,
@@ -2416,7 +2481,6 @@ class KdfSwapEngine {
       _walletId = walletId;
       _rpcPassword = rpcPassword;
       _arrrScan = arrrScan;
-      _swapServers = swapServers;
       _networkPolicy = policy;
       _runtimeVerification = verification;
     } catch (error) {
@@ -2539,7 +2603,7 @@ class KdfSwapEngine {
       );
     }
     final scan = _arrrScan!;
-    final asset = _swapServers!.forActivation(_findAsset(sdk, supportedBase));
+    final asset = _findAsset(sdk, supportedBase);
     final params = ZhtlcActivationParams.fromConfigJson(asset.protocol.config);
     final mode = params.mode!;
     final rpcData = mode.rpcData!;

@@ -61,6 +61,7 @@ import '../core/ffi/generated/models.dart';
 import '../core/providers/wallet_providers.dart';
 import '../core/swaps/swap_availability.dart';
 import '../ui/motion/durations.dart';
+import '../features/settings/screens/coin_manager_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authenticationChanges = ValueNotifier(ref.read(appUnlockedProvider));
@@ -432,6 +433,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           child: const AddressBookScreen(),
         ),
       ),
+      GoRoute(
+        path: '/settings/coins',
+        name: 'settings-coins',
+        pageBuilder: (context, state) => _buildPageWithTransition(
+          context: context,
+          state: state,
+          child: const CoinManagerScreen(),
+        ),
+      ),
+
       GoRoute(
         path: '/settings/export-seed',
         name: 'export-seed',

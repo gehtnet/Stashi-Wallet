@@ -254,6 +254,14 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Wallet'.tr,
             children: [
               PListTile(
+                leading: const PIcon(Icons.currency_exchange),
+                title: 'Coin Manager',
+                subtitle: 'View and activate configured coins',
+                onTap: () => context.push('/settings/coins'),
+                trailing: const PIcon(Icons.chevron_right),
+              ),
+
+              PListTile(
                 leading: const PIcon(Icons.contacts_outlined),
                 title: 'Address Book'.tr,
                 onTap: () => context.push('/settings/address-book'),

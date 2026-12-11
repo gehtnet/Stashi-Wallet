@@ -7,7 +7,6 @@ import '../ffi/generated/models.dart' show TunnelMode_Tor;
 import '../providers/wallet_providers.dart';
 import '../network/transport_change_barrier.dart';
 import '../network/transport_change_provider.dart';
-import '../i18n/arb_text_localizer.dart';
 import '../../features/settings/providers/preferences_providers.dart';
 import 'atomic_swap_service.dart';
 import 'kdf_orderbook_parser.dart';
@@ -36,17 +35,14 @@ final swapQuoteEngineProvider = Provider<SwapQuoteEngine>(
 final kdfSwapEngineProvider = Provider<KdfSwapEngine>((ref) {
   final tunnelMode = ref.watch(tunnelModeProvider);
   final swapApisAllowed = ref.watch(allowKomodoSwapApisProvider);
-  final policy = swapApisAllowed
-      ? KdfSwapNetworkPolicy.forWalletTransport(tunnelMode)
-      : KdfSwapNetworkPolicy.blocked(
-          'Komodo Swaps'.tr,
-          'Komodo swap outbound API calls are disabled in Settings. Enable Komodo Swaps under Outbound API Calls to use swaps.'
-              .tr,
-        );
+
   final engine = KdfSwapEngine(
     keychainAccess: ref.watch(swapKeychainAccessProvider),
-    networkPolicyReader: () => policy,
+    networkPolicyReader: () =>
+        KdfSwapNetworkPolicy.forWalletTransport(tunnelMode),
+    swapApisAllowedReader: () => swapApisAllowed,
   );
+
   final unregister = transportChangeBarrier.register(
     engine.stopForTransportChange,
   );

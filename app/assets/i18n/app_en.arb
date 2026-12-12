@@ -1,4 +1,15 @@
 {
+  "Activate": "Activate",
+  "Activating coin": "Activating coin",
+  "Activation complete": "Activation complete",
+  "Activation failed": "Activation failed",
+  "Coin Manager": "Coin Manager",
+  "Could not load coins": "Could not load coins",
+  "No configured coins found.": "No configured coins found.",
+  "Not enabled": "Not enabled",
+  "Starting…": "Starting…",
+  "View and activate configured coins": "View and activate configured coins"
+
   "Recover funds": "Recover funds",
   "Recovery may send a blockchain transaction to claim or refund this fill. Network fees may apply.": "Recovery may send a blockchain transaction to claim or refund this fill. Network fees may apply.",
   "The refund is not available yet. Check recovery and try again later.": "The refund is not available yet. Check recovery and try again later.",

@@ -1,0 +1,154 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/wallet_providers.dart';
+import '../../../core/swaps/kdf_swap_engine.dart';
+import '../../../core/swaps/swap_providers.dart';
+
+typedef _ConfiguredCoin = ({String ticker, bool enabled});
+
+class CoinManagerScreen extends ConsumerStatefulWidget {
+  const CoinManagerScreen({super.key});
+
+  @override
+  ConsumerState<CoinManagerScreen> createState() => _CoinManagerScreenState();
+}
+
+class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
+  Future<List<_ConfiguredCoin>>? _coinsFuture;
+  Stream<Object?>? _activation;
+  String? _activationTicker;
+  String? _loadedWalletId;
+
+  @override
+  Widget build(BuildContext context) {
+    final walletId = ref.watch(activeWalletProvider);
+
+    if (walletId == null) {
+      _loadedWalletId = null;
+      _coinsFuture = null;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Coin Manager')),
+        body: const Center(child: Text('No active wallet.')),
+      );
+    }
+
+    final engine = ref.read(kdfSwapEngineProvider);
+
+    if (_loadedWalletId != walletId) {
+      _loadedWalletId = walletId;
+      _coinsFuture = _loadCoins(engine, walletId);
+      _activation = null;
+      _activationTicker = null;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Coin Manager'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => setState(() {
+              _coinsFuture = _loadCoins(engine, walletId);
+            }),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_activation != null)
+            StreamBuilder<Object?>(
+              key: ValueKey(_activationTicker),
+              stream: _activation,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return ListTile(
+                    title: Text('Activation failed: ${snapshot.error}'),
+                  );
+                }
+
+                if (snapshot.connectionState == ConnectionState.done) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _activation != null) {
+                      setState(() {
+                        _activation = null;
+                        _activationTicker = null;
+                        _coinsFuture = _loadCoins(engine, walletId);
+                      });
+                    }
+                  });
+                  return const ListTile(title: Text('Activation complete'));
+                }
+
+                return ListTile(
+                  title: Text('Activating ${_activationTicker ?? ''}'),
+                  subtitle: Text(snapshot.data?.toString() ?? 'Starting…'),
+                );
+              },
+            ),
+          Expanded(
+            child: FutureBuilder<List<_ConfiguredCoin>>(
+              future: _coinsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text('Could not load coins: ${snapshot.error}'),
+                  );
+                }
+
+                final coins = snapshot.data ?? const <_ConfiguredCoin>[];
+                if (coins.isEmpty) {
+                  return const Center(
+                    child: Text('No configured coins found.'),
+                  );
+                }
+
+                return ListView.builder(
+                  itemCount: coins.length,
+                  itemBuilder: (context, index) {
+                    final entry = coins[index];
+
+                    return ListTile(
+                      title: Text(entry.ticker),
+                      subtitle: Text(entry.enabled ? 'Enabled' : 'Not enabled'),
+                      trailing: entry.enabled
+                          ? const Icon(Icons.check_circle_outline)
+                          : TextButton(
+                              onPressed: _activation == null
+                                  ? () => setState(() {
+                                      _activationTicker = entry.ticker;
+                                      _activation = engine
+                                          .activateConfiguredCoin(
+                                            walletId,
+                                            entry.ticker,
+                                          );
+                                    })
+                                  : null,
+                              child: const Text('Activate'),
+                            ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<List<_ConfiguredCoin>> _loadCoins(
+    KdfSwapEngine engine,
+    String walletId,
+  ) async {
+    final entries = await engine.getConfiguredCoins(walletId);
+    return entries
+        .map((entry) => (ticker: entry.asset.id.id, enabled: entry.enabled))
+        .toList(growable: false);
+  }
+}

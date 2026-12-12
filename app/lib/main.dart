@@ -397,20 +397,21 @@ class _StashiWalletAppState extends ConsumerState<StashiWalletApp>
   Future<void> _cleanUpDesktopRuntime() async {
   disposeBackgroundSyncHandler();
   try {
-    if (ref.read(swapOrchestratorProvider.exists)) {
+    if (ref.exists(swapOrchestratorProvider)) {
       ref.read(swapOrchestratorProvider).dispose();
     }
     await Future.wait([
-      if (ref.read(kdfSwapEngineProvider.exists))
+      if (ref.exists(kdfSwapEngineProvider))
         ref.read(kdfSwapEngineProvider).shutdown(),
       if (kKdfReloadedPreviewEnabled &&
-          ref.read(kdfReloadedSessionProvider.exists))
+          ref.exists(kdfReloadedSessionProvider))
         ref.read(kdfReloadedSessionProvider).close(),
     ]);
   } finally {
     await _shutdownTransports();
   }
 }
+
 
 
   Future<void> _releaseSingleInstanceLock() async {

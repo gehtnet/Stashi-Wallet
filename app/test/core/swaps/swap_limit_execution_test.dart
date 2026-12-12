@@ -1058,7 +1058,11 @@ class _Engine extends KdfSwapEngine {
   Future<T> withWallet<T>(String walletId, Future<T> Function() action) =>
       action();
   @override
-  Future<void Function()> retainWallet(String walletId) async => () {};
+  Future<void Function()> retainWallet(
+  String walletId, {
+  bool requireSwapApis = true,
+}) async => () {};
+
   @override
   Future<void> activatePair(SwapPair pair) async {}
   @override

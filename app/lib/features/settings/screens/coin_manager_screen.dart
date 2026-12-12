@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/wallet_providers.dart';
 import '../../../core/swaps/kdf_swap_engine.dart';
 import '../../../core/swaps/swap_providers.dart';
+import '../../../core/i18n/arb_text_localizer.dart';
+
 
 typedef _ConfiguredCoin = ({String ticker, bool enabled});
 
@@ -28,8 +30,8 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
       _loadedWalletId = null;
       _coinsFuture = null;
       return Scaffold(
-        appBar: AppBar(title: const Text('Coin Manager')),
-        body: const Center(child: Text('No active wallet.')),
+        appBar: AppBar(title: Text('Coin Manager'.tr)),
+        body: Center(child: Text('No active wallet.'.tr)),
       );
     }
 
@@ -44,10 +46,10 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Coin Manager'),
+        title: Text('Coin Manager'.tr),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: 'Refresh'.tr,
             onPressed: () => setState(() {
               _coinsFuture = _loadCoins(engine, walletId);
             }),
@@ -64,7 +66,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return ListTile(
-                    title: Text('Activation failed: ${snapshot.error}'),
+                    title: Text('Activation failed'.tr),
                   );
                 }
 
@@ -78,12 +80,16 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                       });
                     }
                   });
-                  return const ListTile(title: Text('Activation complete'));
+                  return ListTile(
+                    title: Text('Activation complete'.tr),
+                  );
                 }
 
                 return ListTile(
-                  title: Text('Activating ${_activationTicker ?? ''}'),
-                  subtitle: Text(snapshot.data?.toString() ?? 'Starting…'),
+                  title: Text('Activating coin'.tr),
+                  subtitle: Text(
+                    _activationTicker ?? 'Starting…'.tr,
+                  ),
                 );
               },
             ),
@@ -97,14 +103,14 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
 
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('Could not load coins: ${snapshot.error}'),
+                    child: Text('Could not load coins'.tr),
                   );
                 }
 
                 final coins = snapshot.data ?? const <_ConfiguredCoin>[];
                 if (coins.isEmpty) {
-                  return const Center(
-                    child: Text('No configured coins found.'),
+                  return Center(
+                    child: Text('No configured coins found.'.tr),
                   );
                 }
 
@@ -115,7 +121,9 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
 
                     return ListTile(
                       title: Text(entry.ticker),
-                      subtitle: Text(entry.enabled ? 'Enabled' : 'Not enabled'),
+                      subtitle: Text(
+                        entry.enabled ? 'Enabled'.tr : 'Not enabled'.tr,
+                      ),
                       trailing: entry.enabled
                           ? const Icon(Icons.check_circle_outline)
                           : TextButton(
@@ -129,7 +137,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                                           );
                                     })
                                   : null,
-                              child: const Text('Activate'),
+                              child: Text('Activate'.tr),
                             ),
                     );
                   },

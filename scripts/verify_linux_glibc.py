@@ -12,7 +12,7 @@ from typing import Iterable
 
 
 GLIBC_PATTERN = re.compile(r"\bGLIBC_(\d+(?:\.\d+)+)\b")
-DEFAULT_MAX_GLIBC = "2.35"
+DEFAULT_MAX_GLIBC = "2.39"
 ELF_MACHINES = {"x86_64": 62, "aarch64": 183}
 
 
@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     if violations:
         print(
             f"[verify-linux-glibc][ERROR] {len(violations)} ELF file(s) exceed "
-            f"the Ubuntu 22.04 ceiling GLIBC_{args.max_version}:",
+            f"the Ubuntu 24.04 ceiling GLIBC_{args.max_version}:",
             file=sys.stderr,
         )
         for path, highest in violations:

@@ -12,6 +12,6 @@ dependencies:
   decimal: ^3.2.1
   flutter:
     sdk: flutter
-  flutter_zxing: 3.1.0
+  flutter_zxing: ^4.0.0
   intl: ^0.20.2
   komodo_defi_types: ^0.3.2+1

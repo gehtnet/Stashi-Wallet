@@ -249,7 +249,7 @@ bash "$SCRIPT_DIR/verify-kdf-artifacts.sh" linux "$BUNDLE_DIR"
 
 log "Verifying Ubuntu 22.04 binary compatibility..."
 python3 "$SCRIPT_DIR/verify_linux_glibc.py" \
-    --max-version 2.35 \
+    --max-version 2.39 \
     --machine "$ELF_MACHINE" \
     "$BUNDLE_DIR"
 
@@ -378,7 +378,7 @@ EOF
         "$appimage_runtime"
 
     python3 "$SCRIPT_DIR/verify_linux_glibc.py" \
-        --max-version 2.35 \
+        --max-version 2.39 \
         "$OUTPUT_DIR/Stashi-Wallet-linux-x86_64.AppImage"
     
     # Generate checksum

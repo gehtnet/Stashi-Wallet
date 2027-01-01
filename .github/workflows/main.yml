@@ -41,6 +41,10 @@ jobs:
             liblzma-dev \
             protobuf-compiler
 
+      - name: Refresh Flutter lockfile
+        working-directory: app
+        run: flutter pub get
+
       - name: Build Linux AppImage
         run: bash scripts/build-linux.sh appimage
 

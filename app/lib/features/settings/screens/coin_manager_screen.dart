@@ -22,6 +22,8 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
   String? _activationTicker;
   String? _loadedWalletId;
   String _coinQuery = '';
+  bool _coinSelected = false;
+
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -34,7 +36,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/');
+      context.go('/home');
     }
   }
 
@@ -67,6 +69,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
       _activation = null;
       _activationTicker = null;
       _coinQuery = '';
+      _coinSelected = false;
       _searchController.clear();
     }
 
@@ -133,6 +136,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
               onChanged: (value) {
                 setState(() {
                   _coinQuery = value.trim().toLowerCase();
+                  _coinSelected = false;
                 });
               },
             ),
@@ -155,11 +159,15 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                   return Center(child: Text('No configured coins found.'.tr));
                 }
 
-                final filteredCoins = coins
-                    .where(
-                      (coin) => coin.ticker.toLowerCase().contains(_coinQuery),
-                    )
-                    .toList(growable: false);
+                final filteredCoins = coins.where((coin) {
+                  final ticker = coin.ticker.toLowerCase();
+
+                  if (_coinSelected) {
+                    return ticker == _coinQuery;
+                  }
+
+                  return ticker.startsWith(_coinQuery);
+                }).toList(growable: false);
 
                 if (filteredCoins.isEmpty) {
                   return Center(child: Text('No matching coins found.'.tr));
@@ -183,6 +191,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                             offset: _searchController.text.length,
                           );
                           _coinQuery = entry.ticker.toLowerCase();
+                          _coinSelected = true;
                         });
                       },
                       trailing: entry.enabled

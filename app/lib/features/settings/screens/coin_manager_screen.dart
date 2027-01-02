@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/arb_text_localizer.dart';
 import '../../../core/providers/wallet_providers.dart';
 import '../../../core/swaps/kdf_swap_engine.dart';
 import '../../../core/swaps/swap_providers.dart';
-import '../../../core/i18n/arb_text_localizer.dart';
-
 
 typedef _ConfiguredCoin = ({String ticker, bool enabled});
 
@@ -21,6 +21,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
   Stream<Object?>? _activation;
   String? _activationTicker;
   String? _loadedWalletId;
+  String _coinQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,14 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
       _loadedWalletId = null;
       _coinsFuture = null;
       return Scaffold(
-        appBar: AppBar(title: Text('Coin Manager'.tr)),
+        appBar: AppBar(
+          title: Text('Coin Manager'.tr),
+          leading: IconButton(
+            tooltip: 'Back'.tr,
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.pop(),
+          ),
+        ),
         body: Center(child: Text('No active wallet.'.tr)),
       );
     }
@@ -42,11 +50,17 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
       _coinsFuture = _loadCoins(engine, walletId);
       _activation = null;
       _activationTicker = null;
+      _coinQuery = '';
     }
 
     return Scaffold(
       appBar: AppBar(
         title: Text('Coin Manager'.tr),
+        leading: IconButton(
+          tooltip: 'Back'.tr,
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh'.tr,
@@ -65,9 +79,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
               stream: _activation,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return ListTile(
-                    title: Text('Activation failed'.tr),
-                  );
+                  return ListTile(title: Text('Activation failed'.tr));
                 }
 
                 if (snapshot.connectionState == ConnectionState.done) {
@@ -80,19 +92,30 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                       });
                     }
                   });
-                  return ListTile(
-                    title: Text('Activation complete'.tr),
-                  );
+                  return ListTile(title: Text('Activation complete'.tr));
                 }
 
                 return ListTile(
                   title: Text('Activating coin'.tr),
-                  subtitle: Text(
-                    _activationTicker ?? 'Starting…'.tr,
-                  ),
+                  subtitle: Text(_activationTicker ?? 'Starting…'.tr),
                 );
               },
             ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              decoration: InputDecoration(
+                labelText: 'Search coins'.tr,
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  _coinQuery = value.trim().toLowerCase();
+                });
+              },
+            ),
+          ),
           Expanded(
             child: FutureBuilder<List<_ConfiguredCoin>>(
               future: _coinsFuture,
@@ -102,22 +125,29 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                 }
 
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Could not load coins'.tr),
-                  );
+                  return Center(child: Text('Could not load coins'.tr));
                 }
 
                 final coins = snapshot.data ?? const <_ConfiguredCoin>[];
+
                 if (coins.isEmpty) {
-                  return Center(
-                    child: Text('No configured coins found.'.tr),
-                  );
+                  return Center(child: Text('No configured coins found.'.tr));
+                }
+
+                final filteredCoins = coins
+                    .where(
+                      (coin) => coin.ticker.toLowerCase().contains(_coinQuery),
+                    )
+                    .toList(growable: false);
+
+                if (filteredCoins.isEmpty) {
+                  return Center(child: Text('No matching coins found.'.tr));
                 }
 
                 return ListView.builder(
-                  itemCount: coins.length,
+                  itemCount: filteredCoins.length,
                   itemBuilder: (context, index) {
-                    final entry = coins[index];
+                    final entry = filteredCoins[index];
 
                     return ListTile(
                       title: Text(entry.ticker),

@@ -204,6 +204,11 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
             full: !isMobile,
             onTap: () => context.push('/settings/privacy-shield'),
           ),
+          IconButton(
+            tooltip: 'Manage coins',
+            icon: const Icon(Icons.tune),
+            onPressed: () => context.push('/coins'),
+          ),
           if (!isMobile) const WalletSwitcherButton(compact: true),
         ],
       ),

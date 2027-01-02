@@ -22,6 +22,21 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
   String? _activationTicker;
   String? _loadedWalletId;
   String _coinQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +45,14 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
     if (walletId == null) {
       _loadedWalletId = null;
       _coinsFuture = null;
+
       return Scaffold(
         appBar: AppBar(
           title: Text('Coin Manager'.tr),
           leading: IconButton(
             tooltip: 'Back'.tr,
             icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
+            onPressed: () => _goBack(context),
           ),
         ),
         body: Center(child: Text('No active wallet.'.tr)),
@@ -51,6 +67,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
       _activation = null;
       _activationTicker = null;
       _coinQuery = '';
+      _searchController.clear();
     }
 
     return Scaffold(
@@ -59,14 +76,16 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
         leading: IconButton(
           tooltip: 'Back'.tr,
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+          onPressed: () => _goBack(context),
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh'.tr,
-            onPressed: () => setState(() {
-              _coinsFuture = _loadCoins(engine, walletId);
-            }),
+            onPressed: () {
+              setState(() {
+                _coinsFuture = _loadCoins(engine, walletId);
+              });
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -92,6 +111,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                       });
                     }
                   });
+
                   return ListTile(title: Text('Activation complete'.tr));
                 }
 
@@ -104,6 +124,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
+              controller: _searchController,
               decoration: InputDecoration(
                 labelText: 'Search coins'.tr,
                 prefixIcon: const Icon(Icons.search),
@@ -154,18 +175,30 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
                       subtitle: Text(
                         entry.enabled ? 'Enabled'.tr : 'Not enabled'.tr,
                       ),
+                      onTap: () {
+                        setState(() {
+                          _searchController.text = entry.ticker;
+                          _searchController.selection =
+                              TextSelection.collapsed(
+                            offset: _searchController.text.length,
+                          );
+                          _coinQuery = entry.ticker.toLowerCase();
+                        });
+                      },
                       trailing: entry.enabled
                           ? const Icon(Icons.check_circle_outline)
                           : TextButton(
                               onPressed: _activation == null
-                                  ? () => setState(() {
-                                      _activationTicker = entry.ticker;
-                                      _activation = engine
-                                          .activateConfiguredCoin(
-                                            walletId,
-                                            entry.ticker,
-                                          );
-                                    })
+                                  ? () {
+                                      setState(() {
+                                        _activationTicker = entry.ticker;
+                                        _activation = engine
+                                            .activateConfiguredCoin(
+                                          walletId,
+                                          entry.ticker,
+                                        );
+                                      });
+                                    }
                                   : null,
                               child: Text('Activate'.tr),
                             ),
@@ -185,6 +218,7 @@ class _CoinManagerScreenState extends ConsumerState<CoinManagerScreen> {
     String walletId,
   ) async {
     final entries = await engine.getConfiguredCoins(walletId);
+
     return entries
         .map((entry) => (ticker: entry.asset.id.id, enabled: entry.enabled))
         .toList(growable: false);

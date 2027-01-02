@@ -46,33 +46,45 @@ class AppShell extends ConsumerWidget {
       selectedIcon: Icons.settings,
       label: 'Settings'.tr,
     ),
+    PNavDestination(
+      icon: Icons.currency_exchange_outlined,
+      selectedIcon: Icons.currency_exchange,
+      label: 'Coins'.tr,
+    ),
+
   ];
 
   int _locationToIndex(String path) {
     if (path.startsWith('/pay')) return 1;
     if (path.startsWith('/activity')) return 2;
     if (path.startsWith('/settings')) return 3;
+    if (path.startsWith('/coins')) return 4;
     return 0;
   }
 
   void _onDestinationSelected(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go('/home');
-        return;
-      case 1:
-        context.go('/pay');
-        return;
-      case 2:
-        context.go('/activity');
-        return;
-      case 3:
-        context.go('/settings');
-        return;
-      default:
-        context.go('/home');
-    }
+  switch (index) {
+    case 0:
+      context.go('/home');
+      return;
+    case 1:
+      context.go('/pay');
+      return;
+    case 2:
+      context.go('/activity');
+      return;
+    case 3:
+      context.go('/settings');
+      return;
+    case 4:
+      context.go('/coins');
+      return;
+    default:
+      context.go('/home');
+      return;
   }
+}
+
 
   PAppBar? _desktopAppBarFor(String path, {required bool desktopLayout}) {
     if (!desktopLayout) {
@@ -86,6 +98,14 @@ class AppShell extends ConsumerWidget {
         showThemeToggle: false,
       );
     }
+    if (path.startsWith('/coins')) {
+      return PAppBar(
+        title: 'Coins'.tr,
+        actions: [WalletSwitcherButton(compact: true)],
+        showThemeToggle: false,
+      );
+    }
+
     if (path.startsWith('/settings')) {
       return PAppBar(
         title: 'Settings'.tr,

@@ -434,7 +434,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/settings/coins',
+        path: '/coins',
         name: 'settings-coins',
         pageBuilder: (context, state) => _buildPageWithTransition(
           context: context,

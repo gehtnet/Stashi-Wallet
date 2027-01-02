@@ -257,7 +257,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const PIcon(Icons.currency_exchange),
                 title: 'Coin Manager'.tr,
                 subtitle: 'View and activate configured coins'.tr,
-                onTap: () => context.push('/settings/coins'),
+                onTap: () => context.push('/coins'),
                 trailing: const PIcon(Icons.chevron_right),
               ),
 
